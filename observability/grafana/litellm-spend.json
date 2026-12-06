@@ -1,0 +1,108 @@
+{
+  "uid": "lab1-litellm-spend",
+  "title": "LiteLLM — расход и токены",
+  "description": "Для локального Ollama USD рассчитаны по условному тарифу LiteLLM. Это не списания.",
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "browser",
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Итого за выбранный период",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "lab1-spend" },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "fieldConfig": {
+        "defaults": { "decimals": 0 },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Расход (USD)" },
+            "properties": [{ "id": "unit", "value": "currencyUSD" }, { "id": "decimals", "value": 6 }]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Запросы\", COALESCE(SUM(prompt_tokens), 0) AS \"Входные токены\", COALESCE(SUM(completion_tokens), 0) AS \"Выходные токены\", COALESCE(SUM(spend_usd), 0) AS \"Расход (USD)\" FROM public.lab1_spend WHERE $__timeFilter(started_at)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Расход по моделям во времени (условный USD для Ollama)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "lab1-spend" },
+      "fieldConfig": {
+        "defaults": { "unit": "currencyUSD", "decimals": 6, "custom": { "showPoints": "always" } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(started_at, $__interval), model AS metric, SUM(spend_usd) AS spend_usd FROM public.lab1_spend WHERE $__timeFilter(started_at) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Запросы, токены и расход по моделям",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 12, "w": 24, "h": 7 },
+      "datasource": { "type": "postgres", "uid": "lab1-spend" },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "spend_usd" },
+            "properties": [{ "id": "unit", "value": "currencyUSD" }, { "id": "decimals", "value": 6 }]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT model, COUNT(*) AS requests, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens, SUM(spend_usd) AS spend_usd FROM public.lab1_spend WHERE $__timeFilter(started_at) GROUP BY model ORDER BY spend_usd DESC, model"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Последние 50 запросов",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 19, "w": 24, "h": 10 },
+      "datasource": { "type": "postgres", "uid": "lab1-spend" },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "spend_usd" },
+            "properties": [{ "id": "unit", "value": "currencyUSD" }, { "id": "decimals", "value": 6 }]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT started_at AS time, request_id, model, model_group, status, prompt_tokens, completion_tokens, spend_usd FROM public.lab1_spend WHERE $__timeFilter(started_at) ORDER BY started_at DESC LIMIT 50"
+        }
+      ]
+    }
+  ]
+}

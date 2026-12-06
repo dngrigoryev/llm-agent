@@ -1,0 +1,49 @@
+services:
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: ["-config.file=/etc/tempo.yaml"]
+    ports:
+      - "127.0.0.1:${TEMPO_OTLP_PORT:-4318}:4318"
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
+  spend-reader:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: litellm
+      PGDATABASE: litellm
+      PGPASSWORD: "${LITELLM_DB_PASSWORD:?Set LITELLM_DB_PASSWORD}"
+      GRAFANA_SPEND_PASSWORD: "${GRAFANA_SPEND_PASSWORD:?Set GRAFANA_SPEND_PASSWORD}"
+    entrypoint: ["/bin/sh", "/setup/spend-reader.sh"]
+    volumes:
+      - ./observability/spend-reader.sh:/setup/spend-reader.sh:ro
+      - ./observability/spend-reader.sql:/setup/spend-reader.sql:ro
+
+  grafana:
+    image: grafana/grafana:12.3.6
+    depends_on:
+      tempo:
+        condition: service_started
+      spend-reader:
+        condition: service_completed_successfully
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GRAFANA_SPEND_PASSWORD: "${GRAFANA_SPEND_PASSWORD:?Set GRAFANA_SPEND_PASSWORD}"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./observability/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/lab1.yaml:ro
+      - ./observability/grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/lab1.yaml:ro
+      - ./observability/grafana/litellm-spend.json:/var/lib/grafana/dashboards/litellm-spend.json:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  tempo-data:
+  grafana-data:

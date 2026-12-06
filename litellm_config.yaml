@@ -1,0 +1,48 @@
+model_list:
+  - model_name: assistant
+    litellm_params:
+      model: "ollama_chat/qwen3.5:2b"
+      api_base: os.environ/OLLAMA_PRIMARY_API_BASE
+      num_ctx: 8192
+    model_info:
+      id: ollama-qwen3.5-2b
+      supports_function_calling: true
+      input_cost_per_token: 0.000001
+      output_cost_per_token: 0.000001
+  - model_name: assistant-fallback
+    litellm_params:
+      model: "ollama_chat/qwen3.5:4b"
+      api_base: os.environ/OLLAMA_FALLBACK_API_BASE
+      num_ctx: 8192
+    model_info:
+      id: ollama-qwen3.5-4b
+      supports_function_calling: true
+      input_cost_per_token: 0.000001
+      output_cost_per_token: 0.000001
+  - model_name: memory-embedding
+    litellm_params:
+      model: "ollama/qwen3-embedding:0.6b"
+      api_base: os.environ/OLLAMA_PRIMARY_API_BASE
+    model_info:
+      id: ollama-qwen3-embedding-0.6b
+      mode: embedding
+      input_cost_per_token: 0.000001
+      output_cost_per_token: 0
+
+router_settings:
+  num_retries: 0
+  fallbacks:
+    - assistant: [assistant-fallback]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_prompts_in_spend_logs: false
+
+litellm_settings:
+  turn_off_message_logging: true
+  default_key_generate_params:
+    models: [assistant, assistant-fallback, memory-embedding]
+    tpm_limit: 60000
+    max_budget: 1.0
+    budget_duration: 1d

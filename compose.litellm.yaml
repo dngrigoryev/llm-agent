@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: "${LITELLM_DB_PASSWORD:?Set LITELLM_DB_PASSWORD}"
+    volumes:
+      - litellm-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "litellm", "-d", "litellm"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  litellm:
+    image: docker.litellm.ai/berriai/litellm:v1.112.2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY}"
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: litellm
+      DATABASE_USER: litellm
+      DATABASE_PASSWORD: "${LITELLM_DB_PASSWORD:?Set LITELLM_DB_PASSWORD}"
+      OLLAMA_PRIMARY_API_BASE: "${OLLAMA_PRIMARY_API_BASE:-http://host.docker.internal:11434}"
+      OLLAMA_FALLBACK_API_BASE: "${OLLAMA_FALLBACK_API_BASE:-http://host.docker.internal:11434}"
+      LITELLM_LOG: WARNING
+    ports:
+      - "127.0.0.1:4001:4001"
+    volumes:
+      - type: bind
+        source: ./litellm_config.yaml
+        target: /app/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+          propagation: rprivate
+    command: ["--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "4001", "--num_workers", "1"]
+
+volumes:
+  litellm-data:
